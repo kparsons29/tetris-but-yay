@@ -318,21 +318,23 @@
     blitz: { title: "2 MIN BLITZ", kicker: "SINGLEPLAYER / 2 MIN BLITZ", objective: "SCORE AS MUCH AS POSSIBLE IN 2 MINUTES" },
     botplay: { title: "BOTPLAY", kicker: "SINGLEPLAYER / BOTPLAY", objective: "TOP OUT YOUR 1V1 OPPONENT" },
     survival: { title: "SURVIVAL", kicker: "SINGLEPLAYER / SURVIVAL", objective: "SURVIVE FOR ONE MINUTE WITHOUT TOPPING OUT" },
+    sprint100: { title: "100 LINE SPRINT", kicker: "SINGLEPLAYER / 100L SPRINT", objective: "CLEAR 100 LINES AS FAST AS POSSIBLE" },
+    cheese40: { title: "40 LINE CHEESE RACE", kicker: "SINGLEPLAYER / 40L CHEESE RACE", objective: "DIG THROUGH THE CHEESE · CLEAR 40 LINES" },
     online: { title: "ONLINE VERSUS", kicker: "MULTIPLAYER / PUBLIC ROOM", objective: "OUTSTACK YOUR OPPONENT" }
   };
   const SURVIVAL_LINES_PER_MINUTE = [0, 5, 10, 16, 25, 38, 55, 78, 108, 150, 210];
   function survivalLinesPerMinute(difficulty = selectedSurvivalDifficulty) {
     return SURVIVAL_LINES_PER_MINUTE[difficulty] || SURVIVAL_LINES_PER_MINUTE[1];
   }
-  // Cold Clear supplies placement quality; these tiers control its search budget
-  // and deliberately slower in-game placement cadence.
+  // Cold Clear handles placement quality; these are the actual lock cadences.
+  // The previous values made even the top tier far too slow for its stated rank.
   const BOT_TIERS = [
     null,
-    { rank: "D–D+", pps: 0.38, apm: 8.1, app: 0.18, pace: 1000/0.38 },
-    { rank: "C−–C", pps: 0.48, apm: 11.85, app: 0.23, pace: 1000/0.48 },
-    { rank: "LOW B", pps: 0.60, apm: 19.1, app: 0.30, pace: 1000/0.60 },
-    { rank: "A", pps: 0.74, apm: 28.4, app: 0.37, pace: 1000/0.74 },
-    { rank: "S+", pps: 0.90, apm: 56.4, app: 0.54, pace: 1000/0.90 }
+    { rank: "D–D+", pps: 0.80, apm: 16, app: 0.28, pace: 1000/0.80 },
+    { rank: "C−–C", pps: 1.10, apm: 24, app: 0.34, pace: 1000/1.10 },
+    { rank: "LOW B", pps: 1.50, apm: 36, app: 0.42, pace: 1000/1.50 },
+    { rank: "A", pps: 2.10, apm: 56, app: 0.54, pace: 1000/2.10 },
+    { rank: "S+", pps: 2.80, apm: 82, app: 0.66, pace: 1000/2.80 }
   ];
   try {
     const savedStats = JSON.parse(localStorage.getItem("stacklab-visible-stats") || "null");
@@ -418,6 +420,8 @@
     $("survivalDifficultyPicker").classList.toggle("hidden", selectedMode !== "survival");
     $("modeHint").textContent = selectedMode === "cheese" ? "100 lines · dig through garbage"
       : selectedMode === "sprint" ? "40 lines · fastest time wins"
+      : selectedMode === "sprint100" ? "100 lines · fastest time wins"
+      : selectedMode === "cheese40" ? "40 cheese lines · fastest time wins"
       : selectedMode === "blitz" ? "2 minutes · highest score wins"
       : selectedMode === "survival" ? "1 minute · " + survivalLinesPerMinute() + " garbage lines / min"
       : "1v1 · " + BOT_TIERS[selectedBotLevel].rank + " ranked bot";
@@ -466,7 +470,7 @@
     bots.forEach(stopColdClearBot);
     bots = [];
     player = createPlayer();
-    if (currentMode === "cheese") seedCheese(player.board);
+    if (currentMode === "cheese" || currentMode === "cheese40") seedCheese(player.board);
     bots = currentMode === "botplay"
       ? [createBot(0, "STACK BOT", "LEVEL " + selectedBotLevel, BOT_TIERS[selectedBotLevel].pace, selectedBotLevel)]
       : [];
@@ -504,6 +508,8 @@
     targetCursor = 0;
     $("pauseOverlay").classList.add("hidden");
     $("resultOverlay").classList.add("hidden");
+    $("leaderboardResultStatus").textContent = "";
+    $("resultLeaderboardButton").classList.toggle("hidden", !["cheese","sprint","blitz","survival","sprint100","cheese40"].includes(currentMode));
     $("battleStatus").textContent = started ? "RUN IN PROGRESS" : "READY";
     $("gameModeTitle").textContent = MODE_INFO[currentMode].title;
     $("gameModeKicker").textContent = currentMode === "botplay"
@@ -547,7 +553,9 @@
     $("resultKicker").textContent = won ? "CHALLENGE COMPLETE" : "RUN ENDED";
     $("resultTitle").textContent = title;
     const summary = currentMode === "sprint" ? "40 lines cleared in " + formatTime(runElapsed) + "."
+      : currentMode === "sprint100" ? "100 lines cleared in " + formatTime(runElapsed) + "."
       : currentMode === "cheese" ? "You dug through " + player.lines + " lines of cheese."
+      : currentMode === "cheese40" ? "You cleared 40 cheese lines in " + formatTime(runElapsed) + "."
       : currentMode === "blitz" ? "The clock ran out. You scored " + player.score.toLocaleString() + " points."
       : currentMode === "survival" ? (won
         ? "You survived one minute at difficulty " + selectedSurvivalDifficulty + "."
@@ -566,6 +574,24 @@
       const key = document.createElement("span"); key.textContent = label;
       const val = document.createElement("b"); val.textContent = value;
       cell.append(key,val); $("resultStats").append(cell);
+    }
+    const timedLeaderboardMode = ["sprint","cheese","sprint100","cheese40"].includes(currentMode);
+    const shouldSubmitRun = ["cheese","sprint","blitz","survival","sprint100","cheese40"].includes(currentMode)
+      && (won || !timedLeaderboardMode);
+    $("leaderboardResultStatus").textContent = shouldSubmitRun ? "SAVING RUN TO LEADERBOARD…" : "";
+    if (shouldSubmitRun) {
+      const leaderboardRun = {
+        mode: currentMode, score: player.score, timeMs: Math.round(runElapsed),
+        lines: player.lines, pieces: player.pieces,
+        difficulty: currentMode === "survival" ? selectedSurvivalDifficulty : null
+      };
+      Promise.resolve(window.StackLabAccount?.submitRun(leaderboardRun)).then((result) => {
+        if (!result) $("leaderboardResultStatus").textContent = "SIGN IN TO SAVE RUNS TO THE LEADERBOARD.";
+        else if (result.saved) $("leaderboardResultStatus").textContent = "RUN SAVED · YOUR BEST RESULT COUNTS.";
+        else if (result.reason === "signin") $("leaderboardResultStatus").textContent = "SIGN IN TO SAVE RUNS TO THE LEADERBOARD.";
+      }).catch((error) => {
+        $("leaderboardResultStatus").textContent = "COULD NOT SAVE RUN · " + (error.message || "TRY AGAIN");
+      });
     }
     renderAll();
   }
@@ -984,16 +1010,29 @@
     if (piece.allSpinCandidate) return piece.type === "T" ? "MINI T-SPIN" : "ALL-SPIN";
     return "—";
   }
-  // Tetris 99-style base garbage and combo bonuses.
-  // Combo 0 is the first consecutive line clear; combo 1 is the second.
+  // Combo attacks plus TETR.IO-style B2B chaining used by sprint and blitz.
+  // A chain's first difficult clear starts the chain; visible B2B count begins
+  // with the next difficult clear.
   const COMBO_ATTACK = [0,1,1,2,2,3,3,4,4,4,5];
-  function attackFor(lines, spin, combo, b2bBonus) {
+  const B2B_ATTACK_THRESHOLDS = [2,4,9,25,68,186,505,1371];
+  function b2bAttackBonus(chainLength) {
+    let bonus = 0;
+    for (const threshold of B2B_ATTACK_THRESHOLDS) {
+      if (chainLength < threshold) break;
+      bonus++;
+    }
+    return bonus;
+  }
+  function visibleB2B(chainLength) {
+    return Math.max(0, chainLength - 1);
+  }
+  function attackFor(lines, spin, combo, b2bBonus, allClear = false) {
     let base = [0,0,1,2,4][lines] || 0;
     if (spin === "T-SPIN") base = [0,2,4,6,0][lines] || 0;
     if (spin === "MINI T-SPIN") base = [0,0,1,0,0][lines] || 0;
-    // All-spins retain the game's normal line-clear attack value.
+    // All-spins keep normal clear values; a perfect clear adds ten attack.
     const comboBonus = combo >= 0 ? COMBO_ATTACK[Math.min(combo, 10)] : 0;
-    return Math.max(0, base + comboBonus + b2bBonus);
+    return Math.max(0, base + comboBonus + b2bBonus + (allClear ? 10 : 0));
   }
   function scoreFor(lines, spin, level, b2b = false, allClear = false) {
     const normal = [0,100,300,500,800][lines] || 0;
@@ -1014,10 +1053,11 @@
       playerTopOut();
       return;
     }
-    const cheeseClear = currentMode === "cheese" ? clearLines(player.board, true) : null;
+    const isCheeseMode = currentMode === "cheese" || currentMode === "cheese40";
+    const cheeseClear = isCheeseMode ? clearLines(player.board, true) : null;
     const cleared = cheeseClear ? cheeseClear.count : clearLines(player.board);
     const countedLines = cheeseClear ? cheeseClear.cheeseCount : cleared;
-    const cheeseToppedOut = currentMode === "cheese" && cleared === 0
+    const cheeseToppedOut = isCheeseMode && cleared === 0
       ? !regenerateCheese(player.board)
       : false;
     player.pieces++;
@@ -1027,15 +1067,16 @@
     if (clearLabel) showClearPopup(clearLabel);
     player.lastMove = spin !== "—" ? spin + (cleared ? " " + cleared + " LINE" + (cleared > 1 ? "S" : "") : "") : (cleared ? "LINE CLEAR ×" + cleared : "LOCK");
     const difficult = (spin !== "—" && cleared > 0) || cleared === 4;
-    const wasB2B = difficult && player.b2b > 0;
-    const b2bBonus = difficult ? player.b2b : 0;
     if (cleared > 0) player.combo++;
     else player.combo = -1;
-    if (difficult) player.b2b++;
-    else if (cleared > 0) player.b2b = 0;
-    const attack = attackFor(cleared, spin, player.combo, b2bBonus);
     const nextLevel = 1 + Math.floor((player.lines + countedLines) / 10);
     const allClear = cleared > 0 && player.board.every((row) => row.every((cell) => !cell));
+    const b2bGain = allClear ? 2 : difficult ? 1 : 0;
+    const wasB2B = b2bGain > 0 && player.b2b > 0;
+    if (b2bGain > 0) player.b2b += b2bGain;
+    else if (cleared > 0) player.b2b = 0;
+    const b2bBonus = b2bGain > 0 ? b2bAttackBonus(player.b2b) : 0;
+    const attack = attackFor(cleared, spin, player.combo, b2bBonus, allClear);
     player.score += scoreFor(cleared, spin, nextLevel, wasB2B, allClear)
       + (cleared ? player.combo * 50 * nextLevel : 0);
     player.lines += countedLines;
@@ -1062,7 +1103,9 @@
     lockResets = 0;
     player.current.lastRotate = false;
     if (!ended && currentMode === "sprint" && player.lines >= 40) endMatch(true, "40 lines cleared in " + formatTime(runElapsed) + ".");
+    else if (!ended && currentMode === "sprint100" && player.lines >= 100) endMatch(true, "100 lines cleared in " + formatTime(runElapsed) + ".");
     else if (!ended && currentMode === "cheese" && player.lines >= 100) endMatch(true, "100 cheese lines cleared. You conquered the cheese stack.");
+    else if (!ended && currentMode === "cheese40" && player.lines >= 40) endMatch(true, "40 cheese lines cleared in " + formatTime(runElapsed) + ".");
     else if (cheeseToppedOut) playerTopOut();
     else if (collides(player.board, player.current)) playerTopOut();
     else if (!ended && currentMode === "survival") survivalApplyNextFrame = true;
@@ -1412,20 +1455,21 @@
       : best.spin === "mini" ? "MINI T-SPIN" : "—";
     const lines = clearLines(nextBoard);
     const difficult = (spin !== "—" && lines > 0) || lines === 4;
-    const wasB2B = difficult && bot.b2b > 0;
-    const b2bBonus = difficult ? bot.b2b : 0;
     if (lines > 0) bot.combo++;
     else bot.combo = -1;
-    if (difficult) bot.b2b++;
+    const allClear = lines > 0 && nextBoard.every((row) => row.every((cell) => !cell));
+    const b2bGain = allClear ? 2 : difficult ? 1 : 0;
+    const wasB2B = b2bGain > 0 && bot.b2b > 0;
+    if (b2bGain > 0) bot.b2b += b2bGain;
     else if (lines > 0) bot.b2b = 0;
-    const attack = attackFor(lines, spin, bot.combo, b2bBonus);
+    const b2bBonus = b2bGain > 0 ? b2bAttackBonus(bot.b2b) : 0;
+    const attack = attackFor(lines, spin, bot.combo, b2bBonus, allClear);
 
     bot.board = nextBoard;
     bot.dirty = true;
     bot.lines += lines;
     bot.levelScore = 1 + Math.floor(bot.lines / 10);
     bot.pieces++;
-    const allClear = lines > 0 && nextBoard.every((row) => row.every((cell) => !cell));
     bot.score += scoreFor(lines, spin, bot.levelScore, wasB2B, allClear)
       + (lines ? bot.combo * 50 * bot.levelScore : 0);
 
@@ -1774,6 +1818,9 @@
 
     $("comboCount").textContent = "×" + Math.max(0, player.combo + 1);
     $("comboHud").classList.toggle("active", player.combo >= 0);
+    $("b2bCounter").textContent = "×" + visibleB2B(player.b2b);
+    $("b2bHud").classList.toggle("active", player.b2b > 1);
+    $("b2bHint").textContent = player.b2b > 1 ? "CHAIN ACTIVE" : player.b2b === 1 ? "CHAIN READY" : "NO CHAIN";
     $("holdHint").textContent = player.hold ? "READY TO SWAP" : "EMPTY";
     if (bots.length) {
       const bot = bots[0];
@@ -1794,14 +1841,16 @@
       : currentMode === "botplay" && bots[0]?.engineError ? "COLD CLEAR ERROR"
       : currentMode === "botplay" && bots[0] && !bots[0].engineReady ? "LOADING COLD CLEAR"
       : started ? "RUN IN PROGRESS" : "READY";
-    if (currentMode === "sprint") $("runObjective").textContent = "CLEAR " + Math.max(0, 40 - player.lines) + " MORE LINES";
-    else if (currentMode === "cheese") $("runObjective").textContent = "DIG " + Math.max(0, 100 - player.lines) + " MORE LINES";
+    const sprintTarget = currentMode === "sprint100" ? 100 : 40;
+    const cheeseTarget = currentMode === "cheese40" ? 40 : 100;
+    if (currentMode === "sprint" || currentMode === "sprint100") $("runObjective").textContent = "CLEAR " + Math.max(0, sprintTarget - player.lines) + " MORE LINES";
+    else if (currentMode === "cheese" || currentMode === "cheese40") $("runObjective").textContent = "DIG " + Math.max(0, cheeseTarget - player.lines) + " MORE LINES";
     else if (currentMode === "blitz") $("runObjective").textContent = "TIME LEFT · " + formatTime(blitzRemaining);
     else if (currentMode === "survival") $("runObjective").textContent = "SURVIVE · " + formatTime(survivalRemaining);
     else if (currentMode === "online") $("runObjective").textContent = onlineSpectator ? "LIVE MATCH · SPECTATING" : "OUTSTACK YOUR OPPONENT";
     else $("runObjective").textContent = bots[0]?.alive ? "OUTSTACK THE " + (bots[0]?.rank || "BOT") + " BOT" : "OPPONENT TOPPED OUT";
-    $("boardObjective").textContent = currentMode === "sprint" ? String(Math.max(0,40-player.lines))
-      : currentMode === "cheese" ? String(Math.max(0,100-player.lines))
+    $("boardObjective").textContent = currentMode === "sprint" || currentMode === "sprint100" ? String(Math.max(0,sprintTarget-player.lines))
+      : currentMode === "cheese" || currentMode === "cheese40" ? String(Math.max(0,cheeseTarget-player.lines))
       : currentMode === "blitz" ? formatTime(blitzRemaining).slice(0,5)
       : currentMode === "survival" ? formatTime(survivalRemaining).slice(0,5) : "";
     $("boardObjective").dataset.label = currentMode === "blitz" || currentMode === "survival" ? "TIME LEFT" : "LINES LEFT";
