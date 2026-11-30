@@ -98,17 +98,19 @@
     }
     return true;
   }
-  function clearLines(board) {
+  function clearLines(board, trackCheese = false) {
     let count = 0;
+    let cheeseCount = 0;
     for (let y = H - 1; y >= 0; y--) {
       if (board[y].every(Boolean)) {
+        if (trackCheese && board[y].some((cell) => cell === "G")) cheeseCount++;
         board.splice(y, 1);
         board.unshift(Array(W).fill(null));
         count++;
         y++;
       }
     }
-    return count;
+    return trackCheese ? { count, cheeseCount } : count;
   }
 
   const defaultSettings = { das: 100, arr: 20, sdf: 10, dasCancel: false };
@@ -295,6 +297,7 @@
   let survivalTotalLines = 0;
   let survivalApplyNextFrame = false;
   let survivalLastHole = null;
+  let cheeseLastHole = null;
   let selectedStats = ["score", "lines", "time", "pps"];
   const STAT_INFO = {
     score: ["SCORE", () => player.score.toLocaleString()],
@@ -425,17 +428,39 @@
     document.querySelectorAll("[data-survival-difficulty]").forEach((button) =>
       button.classList.toggle("selected", Number(button.dataset.survivalDifficulty) === selectedSurvivalDifficulty));
   }
-  function seedCheese(board) {
-    // A deliberately uneven stack of single-hole garbage for the dig challenge.
-    let previousHole = Math.floor(Math.random() * W);
-    for (let y = H - 10; y < H; y++) {
-      const row = Array(W).fill("G");
-      let hole = Math.floor(Math.random() * W);
-      if (Math.random() < 0.7) hole = Math.max(0, Math.min(W - 1, previousHole + (Math.random() < 0.5 ? -1 : 1)));
-      row[hole] = null;
-      board[y] = row;
-      previousHole = hole;
+  const CHEESE_HEIGHT = 8;
+  function makeCheeseRow(previousHole = null) {
+    let hole = Math.floor(Math.random() * W);
+    if (Number.isInteger(previousHole) && Math.random() < 0.7) {
+      hole = Math.max(0, Math.min(W - 1, previousHole + (Math.random() < 0.5 ? -1 : 1)));
     }
+    const row = Array(W).fill("G");
+    row[hole] = null;
+    return { row, hole };
+  }
+  function seedCheese(board) {
+    // Start with eight uneven, single-hole garbage rows.
+    cheeseLastHole = null;
+    for (let y = H - CHEESE_HEIGHT; y < H; y++) {
+      const next = makeCheeseRow(cheeseLastHole);
+      board[y] = next.row;
+      cheeseLastHole = next.hole;
+    }
+  }
+  function regenerateCheese(board) {
+    const currentHeight = board.reduce(
+      (count, row) => count + (row.some((cell) => cell === "G") ? 1 : 0), 0
+    );
+    const missing = Math.max(0, CHEESE_HEIGHT - currentHeight);
+    let toppedOut = false;
+    for (let i = 0; i < missing; i++) {
+      const next = makeCheeseRow(cheeseLastHole);
+      const removed = board.shift();
+      if (removed.some(Boolean)) toppedOut = true;
+      board.push(next.row);
+      cheeseLastHole = next.hole;
+    }
+    return !toppedOut;
   }
   function resetMatch(autostart) {
     bots.forEach(stopColdClearBot);
@@ -989,7 +1014,12 @@
       playerTopOut();
       return;
     }
-    const cleared = clearLines(player.board);
+    const cheeseClear = currentMode === "cheese" ? clearLines(player.board, true) : null;
+    const cleared = cheeseClear ? cheeseClear.count : clearLines(player.board);
+    const countedLines = cheeseClear ? cheeseClear.cheeseCount : cleared;
+    const cheeseToppedOut = currentMode === "cheese" && cleared === 0
+      ? !regenerateCheese(player.board)
+      : false;
     player.pieces++;
     player.holdUsed = false;
     player.spin = spin;
@@ -1004,11 +1034,11 @@
     if (difficult) player.b2b++;
     else if (cleared > 0) player.b2b = 0;
     const attack = attackFor(cleared, spin, player.combo, b2bBonus);
-    const nextLevel = 1 + Math.floor((player.lines + cleared) / 10);
+    const nextLevel = 1 + Math.floor((player.lines + countedLines) / 10);
     const allClear = cleared > 0 && player.board.every((row) => row.every((cell) => !cell));
     player.score += scoreFor(cleared, spin, nextLevel, wasB2B, allClear)
       + (cleared ? player.combo * 50 * nextLevel : 0);
-    player.lines += cleared;
+    player.lines += countedLines;
     player.level = nextLevel;
     const unblockedAttack = cancelIncoming(player, attack);
     const cancelledAttack = player.lastCancelled || 0;
@@ -1032,7 +1062,8 @@
     lockResets = 0;
     player.current.lastRotate = false;
     if (!ended && currentMode === "sprint" && player.lines >= 40) endMatch(true, "40 lines cleared in " + formatTime(runElapsed) + ".");
-    else if (!ended && currentMode === "cheese" && player.lines >= 100) endMatch(true, "100 lines cleared. You conquered the cheese stack.");
+    else if (!ended && currentMode === "cheese" && player.lines >= 100) endMatch(true, "100 cheese lines cleared. You conquered the cheese stack.");
+    else if (cheeseToppedOut) playerTopOut();
     else if (collides(player.board, player.current)) playerTopOut();
     else if (!ended && currentMode === "survival") survivalApplyNextFrame = true;
     updateUI(true);
