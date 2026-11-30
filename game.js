@@ -1548,28 +1548,47 @@
     } else drawSkinBlock(ctx,px,py,size,color);
     ctx.restore();
   }
+  // Keep the settled board on an offscreen canvas. During normal play only the
+  // active piece, ghost and short-lived effects move; the stack itself changes
+  // only when a piece locks or garbage is inserted.
+  const boardLayerCaches = new WeakMap();
   function drawBoard(canvas, board, active, small = false, effects = true) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const cw = canvas.width, ch = canvas.height, size = cw / W;
-    ctx.clearRect(0, 0, cw, ch);
-    const bg = document.body.dataset.theme === "sunset" ? "#160f1b" : "#08111e";
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, cw, ch);
-    ctx.strokeStyle = small ? "rgba(130,160,190,.055)" : "rgba(130,170,205,.09)";
-    ctx.lineWidth = 1;
-    for (let x = 1; x < W; x++) {
-      ctx.beginPath(); ctx.moveTo(x * size + .5, 0); ctx.lineTo(x * size + .5, ch); ctx.stroke();
-    }
-    for (let y = 1; y < H; y++) {
-      ctx.beginPath(); ctx.moveTo(0, y * size + .5); ctx.lineTo(cw, y * size + .5); ctx.stroke();
-    }
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const type = board[y][x];
-        if (type) drawCell(ctx, x, y, COLORS[type] || COLORS.G, size, 1, false);
+    const theme = document.body.dataset.theme === "sunset" ? "sunset" : "default";
+    const signature = theme + "|" + pieceSkin + "|" + cw + "x" + ch + "|" +
+      board.map((row) => row.join("")).join("/");
+
+    let cache = boardLayerCaches.get(canvas);
+    if (!cache || cache.signature !== signature) {
+      const layer = cache?.canvas || document.createElement("canvas");
+      if (layer.width !== cw) layer.width = cw;
+      if (layer.height !== ch) layer.height = ch;
+      const base = layer.getContext("2d");
+      base.clearRect(0, 0, cw, ch);
+      base.fillStyle = theme === "sunset" ? "#160f1b" : "#08111e";
+      base.fillRect(0, 0, cw, ch);
+      base.strokeStyle = small ? "rgba(130,160,190,.055)" : "rgba(130,170,205,.09)";
+      base.lineWidth = 1;
+      for (let x = 1; x < W; x++) {
+        base.beginPath(); base.moveTo(x * size + .5, 0); base.lineTo(x * size + .5, ch); base.stroke();
       }
+      for (let y = 1; y < H; y++) {
+        base.beginPath(); base.moveTo(0, y * size + .5); base.lineTo(cw, y * size + .5); base.stroke();
+      }
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const type = board[y][x];
+          if (type) drawCell(base, x, y, COLORS[type] || COLORS.G, size, 1, false);
+        }
+      }
+      cache = { signature, canvas: layer };
+      boardLayerCaches.set(canvas, cache);
     }
+
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.drawImage(cache.canvas, 0, 0);
     if (active && !small) {
       const gy = ghostY(board, active);
       for (const [x,y] of cellsOf(active, active.x, gy, active.rot)) if (y >= 0) drawCell(ctx, x, y, COLORS[active.type], size, .85, true);
@@ -1717,11 +1736,17 @@
       if(item) pill.querySelector("strong").textContent=String(item[1]());
     }
   }
+  let frameShakeApplied = false;
   function renderAll(forceStats = false) {
     if (!player) return;
     const frame = $("boardFrame");
-    if (frame) frame.style.transform = shake > 0
-      ? "translate(" + ((Math.random() - .5) * shake) + "px," + ((Math.random() - .5) * shake) + "px)" : "";
+    if (frame && shake > 0) {
+      frame.style.transform = "translate(" + ((Math.random() - .5) * shake) + "px," + ((Math.random() - .5) * shake) + "px)";
+      frameShakeApplied = true;
+    } else if (frame && frameShakeApplied) {
+      frame.style.transform = "";
+      frameShakeApplied = false;
+    }
     drawBoard($("playerBoard"),player.board,player.current,false);
     if (bots.length && bots[0].dirty) {
       drawBoard($("botBoard0"),bots[0].board,bots[0].current,false,false);
@@ -1734,12 +1759,13 @@
   function updateUI(forceStats = false) {
     if (!player) return;
     const now = performance.now();
-    // Keep game rendering at refresh rate, but update secondary HUD text at 10 Hz.
-    if (forceStats || now - lastUiAt >= 100) {
-      renderRunStats();
-      renderBotStats();
-      lastUiAt = now;
-    }
+    // Drawing the playfield stays at refresh rate. Text and HUD state are
+    // refreshed ten times per second instead of causing DOM churn every frame.
+    if (!forceStats && now - lastUiAt < 100) return;
+    renderRunStats();
+    renderBotStats();
+    lastUiAt = now;
+
     $("comboCount").textContent = "×" + Math.max(0, player.combo + 1);
     $("comboHud").classList.toggle("active", player.combo >= 0);
     $("holdHint").textContent = player.hold ? "READY TO SWAP" : "EMPTY";
@@ -1773,8 +1799,6 @@
       : currentMode === "blitz" ? formatTime(blitzRemaining).slice(0,5)
       : currentMode === "survival" ? formatTime(survivalRemaining).slice(0,5) : "";
     $("boardObjective").dataset.label = currentMode === "blitz" || currentMode === "survival" ? "TIME LEFT" : "LINES LEFT";
-    $("boardObjective").classList.toggle("visible",currentMode !== "botplay" && currentMode !== "online");
-
   }
   function logEvent(message, tone) {
     // The playfield stays deliberately uncluttered; keep the latest event
