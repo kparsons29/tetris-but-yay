@@ -746,3 +746,47 @@ kbd{min-width:22px;height:21px;padding:0 5px;display:inline-grid;place-items:cen
   .room-list-item{align-items:flex-start}
   .room-list-item .primary-button{flex-shrink:0}
 }
+
+
+/* B2B stays in the existing left-side Hold column; the playfield grid is unchanged. */
+.b2b-widget{min-height:88px;transition:border-color .16s ease,background .16s ease}
+.b2b-widget.active{border-color:rgba(79,225,209,.48);background:linear-gradient(145deg,rgba(24,48,59,.92),rgba(12,24,35,.9))}
+.b2b-readout{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding-top:12px}
+.b2b-readout strong{color:#dfeefa;font:700 22px var(--mono);font-variant-numeric:tabular-nums}
+.b2b-widget.active .b2b-readout strong{color:var(--cyan);text-shadow:0 0 16px rgba(79,225,209,.2)}
+.b2b-readout span{color:#6f829c;font:7px var(--mono);letter-spacing:.08em;text-align:right;white-space:nowrap}
+
+/* Community leaderboards */
+.leaderboard-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:18px 0 12px;padding:15px;border:1px solid var(--line);border-radius:9px;background:rgba(12,19,31,.68)}
+.leaderboard-controls .select-setting{min-width:210px;flex:1}
+.leaderboard-controls .select-setting select{width:100%}
+.leaderboard-status{min-height:18px;margin:10px 2px;color:#8a9db5;font:9px var(--mono);letter-spacing:.06em}
+.leaderboard-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:9px;background:rgba(12,19,31,.72)}
+.leaderboard-table{width:100%;border-collapse:collapse;min-width:480px;text-align:left}
+.leaderboard-table th{padding:13px 15px;border-bottom:1px solid var(--line);color:#7186a1;font:8px var(--mono);letter-spacing:.13em;white-space:nowrap}
+.leaderboard-table td{padding:12px 15px;border-bottom:1px solid rgba(153,177,211,.08);color:#c7d6e8;font:10px var(--mono);font-variant-numeric:tabular-nums}
+.leaderboard-table tbody tr:last-child td{border-bottom:0}
+.leaderboard-table td:first-child{color:#758aa5;width:42px}
+.leaderboard-table td:nth-child(2){color:#e4f2ff;font-weight:700}
+.leaderboard-table td:nth-child(3){color:var(--cyan);font-weight:700}
+.leaderboard-table .leaderboard-empty{text-align:center;padding:26px;color:#758aa5}
+.leaderboard-note{margin:14px 2px;color:#72849d;font:9px var(--mono);line-height:1.6}
+.leaderboard-result-status{margin:0;text-align:center;font-size:8px;line-height:1.5}
+.sprint100-art{background:radial-gradient(ellipse,rgba(105,178,255,.15),transparent 65%),#0d1624}
+.sprint100-art>span{color:#a9d7ff}
+.sprint100-art i{background:#7fbfff}
+.cheese40-art{background:radial-gradient(ellipse,rgba(255,173,115,.13),transparent 65%),#15131c}
+.cheese40-art>span{color:#ffc18e}
+.cheese40-art i{background:#ffad73}
+
+@media(max-width:560px){
+  .in-game .b2b-widget{min-height:64px;padding:6px 4px}
+  .in-game .b2b-widget .widget-heading{font-size:6px;letter-spacing:.02em}
+  .in-game .b2b-widget .tiny-tag{font-size:5px;padding:2px}
+  .in-game .b2b-readout{flex-direction:column;align-items:center;justify-content:center;gap:2px;padding-top:7px}
+  .in-game .b2b-readout strong{font-size:11px}
+  .in-game .b2b-readout span{font-size:5px;text-align:center;letter-spacing:0}
+  .leaderboard-controls{align-items:stretch;flex-direction:column}
+  .leaderboard-controls .select-setting{min-width:0}
+  .leaderboard-controls>.secondary-button{width:100%}
+}
