@@ -33,6 +33,7 @@
           <button class="primary-button large-button" id="openSingleplayer">SINGLEPLAYER <span>→</span></button>
           <button class="secondary-button large-button" id="openMultiplayer">MULTIPLAYER <span>⌁</span></button>
           <button class="secondary-button large-button" id="openSettings">SETTINGS <span>⚙</span></button>
+          <button class="secondary-button large-button" id="openLeaderboards">LEADERBOARDS <span>↗</span></button>
         </div>
         <div class="home-foot"><span>01 / PRACTICE YOUR CRAFT</span><span>NO ACCOUNT REQUIRED</span></div>
       </div>
@@ -57,6 +58,10 @@
           <div class="mode-index">02</div><div class="mode-art sprint-art"><span>40</span><i></i><i></i><i></i></div>
           <div class="mode-card-copy"><span class="mode-tag">SPEED / TIME ATTACK</span><h2>40 LINE SPRINT</h2><p>Race to 40 lines as fast as you can. A clean stack is a fast stack.</p><div class="mode-meta"><span>40 LINES</span><span>FASTEST TIME</span></div></div>
         </button>
+        <button class="mode-card" data-mode="sprint100">
+          <div class="mode-index">03</div><div class="mode-art sprint100-art"><span>100</span><i></i><i></i><i></i></div>
+          <div class="mode-card-copy"><span class="mode-tag">SPEED / TIME ATTACK</span><h2>100L SPRINT</h2><p>Clear 100 ordinary lines as quickly as possible. No starting garbage.</p><div class="mode-meta"><span>100 LINES</span><span>FASTEST TIME</span></div></div>
+        </button>
         <button class="mode-card" data-mode="blitz">
           <div class="mode-index">03</div><div class="mode-art blitz-art"><span>2:00</span><i></i><i></i><i></i></div>
           <div class="mode-card-copy"><span class="mode-tag">SCORE / SURVIVAL</span><h2>2 MIN BLITZ</h2><p>Two minutes on the clock. Stack, clear and score as much as possible.</p><div class="mode-meta"><span>120 SECONDS</span><span>HIGH SCORE</span></div></div>
@@ -64,6 +69,10 @@
         <button class="mode-card" data-mode="botplay">
           <div class="mode-index">04</div><div class="mode-art bot-art"><span>1V1</span><i></i><i></i><i></i></div>
           <div class="mode-card-copy"><span class="mode-tag">VERSUS / AI</span><h2>BOTPLAY</h2><p>Take on a single opponent. Five difficulty tiers, from beginner to elite.</p><div class="mode-meta"><span>1 VS 1</span><span>GARBAGE ATTACKS</span></div></div>
+        </button>
+        <button class="mode-card" data-mode="cheese40">
+          <div class="mode-index">07</div><div class="mode-art cheese40-art"><span>40</span><i></i><i></i><i></i></div>
+          <div class="mode-card-copy"><span class="mode-tag">DIG / TIME ATTACK</span><h2>40L CHEESE RACE</h2><p>Dig through the starting garbage and clear 40 cheese lines as fast as possible.</p><div class="mode-meta"><span>40 CHEESE LINES</span><span>FASTEST TIME</span></div></div>
         </button>
         <button class="mode-card" data-mode="survival">
           <div class="mode-index">05</div><div class="mode-art survival-art"><span>60s</span><i></i><i></i><i></i></div>
@@ -98,6 +107,41 @@
         </div>
         <div class="mode-start-row"><span id="modeHint">40 lines · fastest time wins</span><button class="primary-button" id="startSelectedMode">START MODE <span>→</span></button></div>
       </div>
+    </section>
+
+    <section class="page leaderboards-page hidden" id="leaderboardsPage">
+      <div class="page-top"><button class="back-button" data-page="homePage" type="button">← BACK</button><span class="eyebrow">SINGLEPLAYER / RECORDS</span></div>
+      <div class="page-heading"><span class="section-kicker">PERSONAL BESTS ACROSS THE COMMUNITY</span><h1>LEADERBOARDS<span>.</span></h1><p>Each player appears once per mode, with their best submitted run.</p></div>
+      <div class="leaderboard-controls">
+        <label class="select-setting"><span>GAME MODE</span>
+          <select id="leaderboardMode">
+            <option value="sprint">40 LINE SPRINT</option>
+            <option value="cheese">100 LINE CHEESE</option>
+            <option value="sprint100">100 LINE SPRINT</option>
+            <option value="cheese40">40 LINE CHEESE RACE</option>
+            <option value="blitz">2 MIN BLITZ</option>
+            <option value="survival">SURVIVAL</option>
+          </select>
+        </label>
+        <label class="select-setting hidden" id="leaderboardDifficultyField"><span>SURVIVAL DIFFICULTY</span>
+          <select id="leaderboardDifficulty">
+            <option value="1">LEVEL 1 · VERY EASY</option><option value="2">LEVEL 2 · EASY</option>
+            <option value="3">LEVEL 3 · EASY+</option><option value="4">LEVEL 4 · NORMAL</option>
+            <option value="5">LEVEL 5 · MODERATE</option><option value="6">LEVEL 6 · HARD</option>
+            <option value="7">LEVEL 7 · VERY HARD</option><option value="8">LEVEL 8 · EXTREME</option>
+            <option value="9">LEVEL 9 · INSANE</option><option value="10">LEVEL 10 · BRUTAL</option>
+          </select>
+        </label>
+        <button class="secondary-button" id="leaderboardRefresh" type="button">↻ REFRESH</button>
+      </div>
+      <p class="form-status leaderboard-status" id="leaderboardStatus" role="status">SELECT A MODE TO VIEW RECORDS.</p>
+      <div class="leaderboard-table-wrap">
+        <table class="leaderboard-table">
+          <thead><tr><th>#</th><th>PLAYER</th><th id="leaderboardMetricHeading">TIME</th><th>LINES</th><th>PIECES</th></tr></thead>
+          <tbody id="leaderboardRows"><tr><td colspan="5">NO RUNS LOADED.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="leaderboard-note">Sign in to submit your runs. Multiplayer and Botplay are not included in these boards.</p>
     </section>
 
     <section class="page settings-page hidden" id="settingsPage">
@@ -210,6 +254,10 @@
               <canvas id="holdCanvas" width="120" height="84" aria-label="Held piece"></canvas>
               <p class="widget-hint" id="holdHint">EMPTY</p>
             </section>
+            <section class="play-widget b2b-widget" id="b2bHud" aria-live="polite">
+              <div class="widget-heading"><span>BACK-TO-BACK</span><span class="tiny-tag">CHAIN</span></div>
+              <div class="b2b-readout"><strong id="b2bCounter">×0</strong><span id="b2bHint">NO CHAIN</span></div>
+            </section>
           </aside>
           <section class="field-column">
             <div class="field-topline"><span><i class="live-dot"></i> YOUR FIELD</span><span id="speedLabel">1.0× GRAVITY</span></div>
@@ -220,7 +268,7 @@
               <div class="board-float-popup attack-popup" id="attackPopup" aria-hidden="true"></div>
               <div class="board-float-popup cancel-popup" id="cancelPopup" aria-hidden="true"></div>
               <div class="pause-overlay hidden" id="pauseOverlay"><div class="pause-card"><span class="section-kicker">RUN PAUSED</span><h2>TAKE A BREATHER.</h2><p>Your run is saved while paused.</p><button class="primary-button" id="resumeButton">RESUME <span>→</span></button><button class="secondary-button full-button" id="pauseRestartButton">RESTART RUN</button><button class="text-button" id="pauseMenuButton">BACK TO MENU</button></div></div>
-              <div class="pause-overlay hidden" id="resultOverlay"><div class="pause-card"><span class="section-kicker" id="resultKicker">RUN COMPLETE</span><h2 id="resultTitle">NICE RUN.</h2><p id="resultSummary">Your result will appear here.</p><div class="result-stats" id="resultStats"></div><button class="primary-button" id="retryGame">PLAY AGAIN <span>→</span></button><button class="secondary-button full-button" id="resultMenuButton">BACK TO MENU</button></div></div>
+              <div class="pause-overlay hidden" id="resultOverlay"><div class="pause-card"><span class="section-kicker" id="resultKicker">RUN COMPLETE</span><h2 id="resultTitle">NICE RUN.</h2><p id="resultSummary">Your result will appear here.</p><div class="result-stats" id="resultStats"></div><p class="form-status leaderboard-result-status" id="leaderboardResultStatus" role="status"></p><button class="secondary-button full-button" id="resultLeaderboardButton" type="button">VIEW LEADERBOARD</button><button class="primary-button" id="retryGame">PLAY AGAIN <span>→</span></button><button class="secondary-button full-button" id="resultMenuButton">BACK TO MENU</button></div></div>
             </div>
             <div class="run-status"><span id="battleStatus">READY</span><span id="runObjective">CLEAR 40 LINES</span></div>
             <div class="mobile-controls" aria-label="Touch controls">
