@@ -303,6 +303,114 @@
     showPage("roomPage");
   });
 
+  const LEADERBOARD_MODES = new Set(["cheese","sprint","blitz","survival","sprint100","cheese40"]);
+  function formatRunTime(milliseconds) {
+    const safe = Math.max(0, Number(milliseconds) || 0);
+    const minutes = Math.floor(safe / 60000);
+    const seconds = Math.floor((safe % 60000) / 1000);
+    const centiseconds = Math.floor((safe % 1000) / 10);
+    return String(minutes).padStart(2,"0") + ":" + String(seconds).padStart(2,"0") + "." + String(centiseconds).padStart(2,"0");
+  }
+  function leaderboardModeName(mode) {
+    return ({
+      cheese:"100 LINE CHEESE", sprint:"40 LINE SPRINT", sprint100:"100 LINE SPRINT",
+      cheese40:"40 LINE CHEESE RACE", blitz:"2 MIN BLITZ", survival:"SURVIVAL"
+    })[mode] || mode.toUpperCase();
+  }
+  async function loadLeaderboards() {
+    const mode=$("leaderboardMode").value;
+    const difficulty=Number($("leaderboardDifficulty").value);
+    const isSurvival=mode==="survival";
+    $("leaderboardDifficultyField").classList.toggle("hidden",!isSurvival);
+    $("leaderboardMetricHeading").textContent=mode==="blitz"?"SCORE":isSurvival?"SURVIVED":"TIME";
+    $("leaderboardStatus").classList.remove("error");
+    $("leaderboardStatus").textContent="LOADING "+leaderboardModeName(mode)+"…";
+    const body=$("leaderboardRows");
+    body.textContent="";
+    try {
+      if(!db()) throw new Error("Supabase is not configured.");
+      let request=supabase.from("leaderboard_best_runs")
+        .select("username,mode,score,time_ms,lines,pieces,difficulty,played_at")
+        .eq("mode",mode).limit(200);
+      if(isSurvival) request=request.eq("difficulty",difficulty);
+      const {data,error}=await request;
+      if(error) throw error;
+      const rows=Array.isArray(data)?data.slice():[];
+      rows.sort((a,b)=>{
+        if(mode==="blitz") return (Number(b.score)||0)-(Number(a.score)||0)
+          || (Number(a.time_ms)||0)-(Number(b.time_ms)||0);
+        if(mode==="survival") return (Number(b.time_ms)||0)-(Number(a.time_ms)||0);
+        return (Number(a.time_ms)||0)-(Number(b.time_ms)||0);
+      });
+      if(!rows.length) {
+        const tr=document.createElement("tr"), td=document.createElement("td");
+        td.colSpan=5; td.className="leaderboard-empty";
+        td.textContent="NO RUNS YET · BE THE FIRST TO SET A RECORD";
+        tr.append(td); body.append(tr);
+        $("leaderboardStatus").textContent=isSurvival
+          ? leaderboardModeName(mode)+" · LEVEL "+difficulty
+          : leaderboardModeName(mode)+" · NO RECORDS SUBMITTED YET";
+        return;
+      }
+      rows.slice(0,100).forEach((item,index)=>{
+        const tr=document.createElement("tr");
+        const values=[
+          String(index+1),
+          String(item.username||"PLAYER"),
+          mode==="blitz" ? Number(item.score||0).toLocaleString() : formatRunTime(item.time_ms),
+          Number(item.lines||0).toLocaleString(),
+          Number(item.pieces||0).toLocaleString()
+        ];
+        for(const value of values) {
+          const td=document.createElement("td"); td.textContent=value; tr.append(td);
+        }
+        body.append(tr);
+      });
+      $("leaderboardStatus").textContent=isSurvival
+        ? leaderboardModeName(mode)+" · LEVEL "+difficulty+" · "+rows.length+" PLAYER"+(rows.length===1?"":"S")
+        : leaderboardModeName(mode)+" · "+rows.length+" PLAYER"+(rows.length===1?"":"S");
+    } catch(error) {
+      $("leaderboardStatus").classList.add("error");
+      $("leaderboardStatus").textContent="COULD NOT LOAD LEADERBOARD · "+(error.message||"TRY AGAIN");
+      const tr=document.createElement("tr"), td=document.createElement("td");
+      td.colSpan=5; td.className="leaderboard-empty"; td.textContent="LEADERBOARD UNAVAILABLE";
+      tr.append(td); body.append(tr);
+    }
+  }
+  async function openLeaderboards(mode) {
+    if(LEADERBOARD_MODES.has(mode)) $("leaderboardMode").value=mode;
+    showPage("leaderboardsPage");
+    await loadLeaderboards();
+  }
+  async function submitLeaderboardRun(run) {
+    if(!LEADERBOARD_MODES.has(run?.mode)) return {saved:false,reason:"unsupported"};
+    if(!user) return {saved:false,reason:"signin"};
+    if(!db()) throw new Error("Supabase is not configured.");
+    const score=Math.max(0,Math.floor(Number(run.score)||0));
+    const timeMs=Math.max(0,Math.floor(Number(run.timeMs)||0));
+    const lines=Math.max(0,Math.floor(Number(run.lines)||0));
+    const pieces=Math.max(0,Math.floor(Number(run.pieces)||0));
+    const difficulty=run.mode==="survival"?Math.max(1,Math.min(10,Math.floor(Number(run.difficulty)||1))):null;
+    const {error}=await supabase.from("leaderboard_runs").insert({
+      user_id:user.id, mode:run.mode, score, time_ms:timeMs, lines, pieces, difficulty
+    });
+    if(error) throw error;
+    return {saved:true};
+  }
+
+  $("openLeaderboards").addEventListener("click",()=>openLeaderboards("sprint"));
+  $("leaderboardMode").addEventListener("change",loadLeaderboards);
+  $("leaderboardDifficulty").addEventListener("change",loadLeaderboards);
+  $("leaderboardRefresh").addEventListener("click",loadLeaderboards);
+  $("resultLeaderboardButton").addEventListener("click",()=>{
+    openLeaderboards($("resultLeaderboardButton").dataset.mode);
+  });
+
+  window.StackLabAccount = {
+    submitRun:submitLeaderboardRun,
+    openLeaderboards
+  };
+
   window.StackLabMultiplayer = {
     sendAttack:amount=>send({type:"match:attack",amount}),
     publishBoard:state=>{
