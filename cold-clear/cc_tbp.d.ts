@@ -13,9 +13,9 @@ declare interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly _web_worker_entry_point: (a: any) => void;
     readonly start: () => void;
-    readonly wasm_bindgen_972aad08b8535614___convert__closures_____invoke___wasm_bindgen_972aad08b8535614___JsValue__core_d941ad8722425d2e___result__Result_____wasm_bindgen_972aad08b8535614___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_972aad08b8535614___convert__closures_____invoke___web_sys_b928759839892f9c___features__gen_Event__Event______true_: (a: number, b: number, c: any) => void;
-    readonly wasm_bindgen_972aad08b8535614___convert__closures_____invoke___web_sys_b928759839892f9c___features__gen_MessageEvent__MessageEvent______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_a8932e2bebf5dcbc___convert__closures_____invoke___wasm_bindgen_a8932e2bebf5dcbc___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_a8932e2bebf5dcbc___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_a8932e2bebf5dcbc___convert__closures_____invoke___web_sys_6bce9b160b2c04e9___features__gen_Event__Event______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_a8932e2bebf5dcbc___convert__closures_____invoke___web_sys_6bce9b160b2c04e9___features__gen_MessageEvent__MessageEvent______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
