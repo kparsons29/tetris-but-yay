@@ -698,7 +698,7 @@
   }
   function stopOnlineMatch() {
     onlineMatch = false; onlineSpectator = false; onlineMatchData = null;
-    onlineSnapshots.clear(); started = false; ended = true;
+    started = false; ended = true;
     held.clear(); shift.dir = 0;
     $("gamePage")?.classList.remove("online-match");
   }
@@ -1193,12 +1193,18 @@
     updateUI(true);
   }
 
+  function recordApmAttack() {
+    const now = Date.now();
+    // Keep this rolling window bounded even when APM is not selected in the HUD.
+    apmWindow = apmWindow.filter((time) => now - time < 60000);
+    apmWindow.push(now);
+  }
   function sendPlayerAttack(amount) {
     if (onlineMatch) {
       if (amount <= 0 || onlineSpectator) return;
       player.sent += amount;
       player.attackFlash = 500;
-      apmWindow.push(Date.now());
+      recordApmAttack();
       window.StackLabMultiplayer?.sendAttack(amount);
       logEvent("YOU → OPPONENT  +" + amount + " GARBAGE", "cyan");
       return;
@@ -1210,7 +1216,7 @@
     enqueueGarbage(target, amount);
     player.sent += amount;
     player.attackFlash = 500;
-    apmWindow.push(Date.now());
+    recordApmAttack();
     logEvent("YOU → " + target.name + "  +" + amount + " GARBAGE", "cyan");
   }
   function sendBotAttack(bot, amount) {
@@ -1558,7 +1564,7 @@
     const cw = canvas.width, ch = canvas.height, size = cw / W;
     const theme = document.body.dataset.theme === "sunset" ? "sunset" : "default";
     const signature = theme + "|" + pieceSkin + "|" + cw + "x" + ch + "|" +
-      board.map((row) => row.join("")).join("/");
+      board.map((row) => row.map((cell) => cell || ".").join("")).join("/");
 
     let cache = boardLayerCaches.get(canvas);
     if (!cache || cache.signature !== signature) {
