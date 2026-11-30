@@ -1564,7 +1564,7 @@
     const cw = canvas.width, ch = canvas.height, size = cw / W;
     const theme = document.body.dataset.theme === "sunset" ? "sunset" : "default";
     const signature = theme + "|" + pieceSkin + "|" + cw + "x" + ch + "|" +
-      board.map((row) => row.join("")).join("/");
+      board.map((row) => row.map((cell) => cell || ".").join("")).join("/");
 
     let cache = boardLayerCaches.get(canvas);
     if (!cache || cache.signature !== signature) {
